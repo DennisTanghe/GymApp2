@@ -1,0 +1,55 @@
+import { Link } from 'react-router-dom'
+import useAuth from '../../hooks/useAuth'
+import AppShell from '../../ui/layout/AppShell'
+import Card from '../../ui/atoms/Card'
+
+interface QuickAction {
+  label: string
+  status: string
+  to?: string
+}
+
+const QUICK_ACTIONS: QuickAction[] = [
+  { label: 'Muscle groups', status: 'Ready', to: '/muscle-groups' },
+  { label: 'Equipment', status: 'Phase 7' },
+  { label: 'Exercises', status: 'Phase 8' },
+  { label: 'Workouts', status: 'Phase 9' },
+]
+
+export default function DashboardPage() {
+  const { user } = useAuth()
+  const firstName = (user?.email ?? '').split('@')[0] || 'there'
+
+  return (
+    <AppShell>
+      <header className="mt-2">
+        <h1 className="text-2xl font-bold text-strong">Hello, {firstName} 👋</h1>
+        <p className="mt-1 text-sm text-muted">Ready to crush your goals?</p>
+      </header>
+
+      <section className="mt-4 rounded-3xl bg-primary-600 p-5 text-white shadow-md">
+        <h2 className="text-lg font-semibold">Let's get moving 💪</h2>
+        <p className="mt-1 text-sm opacity-80">Workout logging, progress rings and stats land here in the upcoming phases.</p>
+      </section>
+
+      <Card className="mt-4 p-5">
+        <h2 className="text-lg font-semibold text-strong">Quick actions</h2>
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          {QUICK_ACTIONS.map((action) => {
+            const tile = (
+              <div className="rounded-2xl bg-tile p-4 transition-colors hover:border-line">
+                <p className="text-sm font-semibold text-strong">{action.label}</p>
+                <p className={`mt-1 text-xs ${action.to ? 'text-accent' : 'text-muted'}`}>{action.status}</p>
+              </div>
+            )
+            return action.to
+              ? <Link key={action.label} to={action.to} className="block transition-opacity hover:opacity-80">{tile}</Link>
+              : tile
+          })}
+        </div>
+      </Card>
+
+      <p className="mt-4 text-xs text-muted">Signed in as {user?.email ?? 'unknown'}</p>
+    </AppShell>
+  )
+}

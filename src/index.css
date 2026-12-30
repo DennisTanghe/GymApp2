@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+/* Enables `dark:` utilities driven by the [data-theme="dark"] attribute set by src/lib/theme.ts. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ---------------------------------------------------------------------------
+   Theming (Tailwind CSS v4)
+
+   Semantic tokens switch per theme instead of every component carrying
+   `dark:` classes. Light is the default; dark applies via
+   [data-theme="dark"] on <html>, set by src/lib/theme.ts and persisted in
+   localStorage under "gymapp-theme".
+
+   The Emerald accent (primary-*) stays the same in both themes; only the
+   neutral surfaces, text colors and borders change.
+--------------------------------------------------------------------------- */
+:root {
+  --surface-page: #eef2f6; /* page background */
+  --surface-card: #ffffff; /* cards, sheets, bottom nav */
+  --surface-tile: #f1f5f9; /* inner tiles, chips, form fields */
+  --text-strong: #0f172a;  /* headings and values */
+  --text-body: #475569;    /* body text */
+  --text-muted: #64748b;   /* captions, timestamps */
+  --line-strong: #cbd5e1;  /* borders */
+  --accent-text: #047857;  /* emerald-700: accent text on light surfaces */
+}
+
+[data-theme="dark"] {
+  --surface-page: #0b111c; /* near-black, like the UI kit reference */
+  --surface-card: #16202e;
+  --surface-tile: #232d3f;
+  --text-strong: #f1f5f9;
+  --text-body: #cbd5e1;
+  --text-muted: #8ea0b8;
+  --line-strong: #2c3a4e;
+  --accent-text: #34d399; /* emerald-400 pops on dark surfaces */
+}
+
+@theme {
+  --color-page: var(--surface-page);
+  --color-card: var(--surface-card);
+  --color-tile: var(--surface-tile);
+  --color-strong: var(--text-strong);
+  --color-body: var(--text-body);
+  --color-muted: var(--text-muted);
+  --color-line: var(--line-strong);
+  --color-accent: var(--accent-text);
+
+  /* Primary accent scale stays Emerald in both themes. */
+  --color-primary-50: var(--color-emerald-50);
+  --color-primary-100: var(--color-emerald-100);
+  --color-primary-200: var(--color-emerald-200);
+  --color-primary-300: var(--color-emerald-300);
+  --color-primary-400: var(--color-emerald-400);
+  --color-primary-500: var(--color-emerald-500);
+  --color-primary-600: var(--color-emerald-600);
+  --color-primary-700: var(--color-emerald-700);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    /* Smooth the switch between themes */
+    transition: background-color 150ms ease;
+  }
+
+  body {
+    @apply bg-page text-body min-h-svh;
+  }
+
+  /* Focus styling consistent with the theme */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-primary-600;
+  }
+}

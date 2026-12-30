@@ -1,0 +1,269 @@
+1:-- =============================================================
+2:-- Gym App - database setup (Phase 4)
+3:-- Run this file once in the Supabase SQL editor (Schema: public).
+4:-- Every table is prefixed with `gymapp_`.
+5:-- =============================================================
+6:
+7:-- ---------- Enums ----------
+8:DO $$ BEGIN
+9:  CREATE TYPE gymapp_tracking_type AS ENUM ('reps', 'reps_and_weight', 'time', 'time_and_weight');
+10:EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+11:
+12:DO $$ BEGIN
+13:  CREATE TYPE gymapp_image_tag AS ENUM ('muscles_being_worked', 'start_position', 'end_position', 'other');
+14:EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+15:
+16:-- ---------- Muscle groups ----------
+17:CREATE TABLE IF NOT EXISTS public.gymapp_muscle_groups (
+18:  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+19:  name       text NOT NULL UNIQUE CHECK (char_length(name) BETWEEN 1 AND 50), -- short, UI-friendly
+20:  created_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+21:  created_at timestamptz NOT NULL DEFAULT now()
+22:);
+23:
+24:-- ---------- Equipment ----------
+25:CREATE TABLE IF NOT EXISTS public.gymapp_equipment (
+26:  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+27:  name       text NOT NULL UNIQUE CHECK (char_length(name) BETWEEN 1 AND 50),
+28:  created_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+29:  created_at timestamptz NOT NULL DEFAULT now()
+30:);
+31:
+32:-- ---------- Exercises ----------
+33:-- CHECK constraints may not contain subqueries, so the per-bullet 250-char rule
+34:-- lives in this immutable helper function instead.
+35:CREATE OR REPLACE FUNCTION public.gymapp_max_item_length(items text[])
+36:RETURNS integer
+37:LANGUAGE sql
+38:IMMUTABLE STRICT
+39:AS $$ SELECT COALESCE(max(char_length(item)), 0) FROM unnest(items) AS item; $$;
+40:
+41:CREATE TABLE IF NOT EXISTS public.gymapp_exercises (
+42:  id                     uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+43:  name                   text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 100),
+44:  description            text CHECK (description IS NULL OR char_length(description) <= 250),
+45:  primary_muscle_group_id uuid NOT NULL CONSTRAINT gymapp_exercises_primary_muscle_fk
+46:                         REFERENCES public.gymapp_muscle_groups(id) ON DELETE RESTRICT,
+47:  tracking_type          gymapp_tracking_type NOT NULL,
+48:  instructions           text[] NOT NULL DEFAULT '{}'
+49:                           CHECK (public.gymapp_max_item_length(instructions) <= 250),
+50:  key_points             text[] NOT NULL DEFAULT '{}'
+51:                           CHECK (public.gymapp_max_item_length(key_points) <= 250),
+52:  avoid                  text[] NOT NULL DEFAULT '{}'
+53:                           CHECK (public.gymapp_max_item_length(avoid) <= 250),
+54:  created_by             uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+55:  created_at             timestamptz NOT NULL DEFAULT now(),
+56:  updated_at             timestamptz NOT NULL DEFAULT now()
+57:);
+58:
+59:-- Secondary muscle groups: many-to-many, primary excluded by the app (UI responsibility)
+60:CREATE TABLE IF NOT EXISTS public.gymapp_exercise_secondary_muscle_groups (
+61:  exercise_id       uuid NOT NULL REFERENCES public.gymapp_exercises(id) ON DELETE CASCADE,
+62:  muscle_group_id   uuid NOT NULL REFERENCES public.gymapp_muscle_groups(id) ON DELETE RESTRICT,
+63:  PRIMARY KEY (exercise_id, muscle_group_id)
+64:);
+65:
+66:-- Equipment used by an exercise (added to the spec: see note in README)
+67:CREATE TABLE IF NOT EXISTS public.gymapp_exercise_equipment (
+68:  exercise_id   uuid NOT NULL REFERENCES public.gymapp_exercises(id) ON DELETE CASCADE,
+69:  equipment_id  uuid NOT NULL REFERENCES public.gymapp_equipment(id) ON DELETE RESTRICT,
+70:  PRIMARY KEY (exercise_id, equipment_id)
+71:);
+72:
+73:-- ---------- Exercise images ----------
+74:CREATE TABLE IF NOT EXISTS public.gymapp_exercise_images (
+75:  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+76:  exercise_id    uuid NOT NULL REFERENCES public.gymapp_exercises(id) ON DELETE CASCADE,
+77:  file_path      text NOT NULL UNIQUE, -- path inside the Supabase storage bucket
+78:  created_at     timestamptz NOT NULL DEFAULT now()
+79:);
+80:
+81:CREATE TABLE IF NOT EXISTS public.gymapp_exercise_image_tags (
+82:  image_id  uuid NOT NULL REFERENCES public.gymapp_exercise_images(id) ON DELETE CASCADE,
+83:  tag       gymapp_image_tag NOT NULL,
+84:  PRIMARY KEY (image_id, tag)
+85:);
+86:
+87:-- ---------- Workout sessions ----------
+88:CREATE TABLE IF NOT EXISTS public.gymapp_workout_sessions (
+89:  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+90:  name        text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 100),
+91:  remarks     text CHECK (remarks IS NULL OR char_length(remarks) <= 250),
+92:  session_date date NOT NULL,
+93:  start_time  time NOT NULL,
+94:  end_time    time NOT NULL CHECK (end_time > start_time),
+95:  created_by  uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+96:  created_at  timestamptz NOT NULL DEFAULT now()
+97:);
+98:
+99:-- Exercises inside a session (links to the catalog, order is unique per session)
+100:CREATE TABLE IF NOT EXISTS public.gymapp_workout_exercises (
+101:  id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+102:  workout_session_id uuid NOT NULL REFERENCES public.gymapp_workout_sessions(id) ON DELETE CASCADE,
+103:  exercise_id        uuid NOT NULL REFERENCES public.gymapp_exercises(id) ON DELETE RESTRICT,
+104:  position           integer NOT NULL CHECK (position > 0),
+105:  remarks            text CHECK (remarks IS NULL OR char_length(remarks) <= 250),
+106:  UNIQUE (workout_session_id, position)
+107:);
+108:
+109:-- Sets inside a workout exercise; values depend on the linked exercise's tracking type
+110:CREATE TABLE IF NOT EXISTS public.gymapp_workout_sets (
+111:  id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+112:  workout_exercise_id uuid NOT NULL REFERENCES public.gymapp_workout_exercises(id) ON DELETE CASCADE,
+113:  position           integer NOT NULL CHECK (position > 0),
+114:  reps               integer CHECK (reps IS NULL OR reps BETWEEN 1 AND 99999),
+115:  seconds            integer CHECK (seconds IS NULL OR seconds BETWEEN 1 AND 36000), -- max 10 hours
+116:  weight_kg          numeric(6,2) CHECK (weight_kg IS NULL OR (weight_kg > 0 AND weight_kg < 9999)),
+117:  UNIQUE (workout_exercise_id, position)
+118:);
+119:
+120:-- Enforce consistency between the set values and the exercise tracking type.
+121:-- CHECK constraints may not reference other tables, so this lives in a trigger:
+122:-- each value combination is validated against the linked exercise's tracking type
+123:-- when a set row is inserted or updated.
+124:CREATE OR REPLACE FUNCTION public.gymapp_check_set_tracking_type() RETURNS trigger
+125:LANGUAGE plpgsql AS $$
+126:DECLARE tt gymapp_tracking_type;
+127:BEGIN
+128:  SELECT e.tracking_type INTO tt
+129:  FROM public.gymapp_workout_exercises we
+130:  JOIN public.gymapp_exercises e ON e.id = we.exercise_id
+131:  WHERE we.id = NEW.workout_exercise_id;
+132:
+133:  IF tt IS NOT NULL AND (
+134:       (tt = 'reps'            AND NOT (NEW.reps IS NOT NULL AND NEW.seconds IS NULL AND NEW.weight_kg IS NULL))
+135:    OR (tt = 'reps_and_weight' AND NOT (NEW.reps IS NOT NULL AND NEW.weight_kg IS NOT NULL AND NEW.seconds IS NULL))
+136:    OR (tt = 'time'            AND NOT (NEW.seconds IS NOT NULL AND NEW.reps IS NULL AND NEW.weight_kg IS NULL))
+137:    OR (tt = 'time_and_weight' AND NOT (NEW.seconds IS NOT NULL AND NEW.weight_kg IS NOT NULL AND NEW.reps IS NULL))
+138:  ) THEN
+139:    RAISE EXCEPTION 'Set values do not match the exercise tracking type (%)', tt;
+140:  END IF;
+141:  RETURN NEW;
+142:END $$;
+143:
+144:DROP TRIGGER IF EXISTS gymapp_sets_tracking_check ON public.gymapp_workout_sets;
+145:CREATE TRIGGER gymapp_sets_tracking_check
+146:  BEFORE INSERT OR UPDATE ON public.gymapp_workout_sets
+147:  FOR EACH ROW EXECUTE FUNCTION public.gymapp_check_set_tracking_type();
+148:
+149:-- ---------- Row-level security ----------
+150:-- Each row belongs to one user: owned tables carry `created_by` (set automatically
+151:-- with the signed-in account via `auth.uid()`), and RLS limits access to that owner.
+152:ALTER TABLE public.gymapp_muscle_groups               ENABLE ROW LEVEL SECURITY;
+153:ALTER TABLE public.gymapp_equipment                   ENABLE ROW LEVEL SECURITY;
+154:ALTER TABLE public.gymapp_exercises                   ENABLE ROW LEVEL SECURITY;
+155:ALTER TABLE public.gymapp_exercise_secondary_muscle_groups ENABLE ROW LEVEL SECURITY;
+156:ALTER TABLE public.gymapp_exercise_equipment          ENABLE ROW LEVEL SECURITY;
+157:ALTER TABLE public.gymapp_exercise_images             ENABLE ROW LEVEL SECURITY;
+158:ALTER TABLE public.gymapp_exercise_image_tags         ENABLE ROW LEVEL SECURITY;
+159:ALTER TABLE public.gymapp_workout_sessions            ENABLE ROW LEVEL SECURITY;
+160:ALTER TABLE public.gymapp_workout_exercises           ENABLE ROW LEVEL SECURITY;
+161:ALTER TABLE public.gymapp_workout_sets                ENABLE ROW LEVEL SECURITY;
+162:
+163:-- Owned tables: full access for the user who owns the row.
+164:CREATE POLICY "owner_access" ON public.gymapp_muscle_groups FOR ALL TO authenticated USING (created_by = auth.uid()) WITH CHECK (created_by = auth.uid());
+165:CREATE POLICY "owner_access" ON public.gymapp_equipment    FOR ALL TO authenticated USING (created_by = auth.uid()) WITH CHECK (created_by = auth.uid());
+166:CREATE POLICY "owner_access" ON public.gymapp_exercises    FOR ALL TO authenticated USING (created_by = auth.uid()) WITH CHECK (created_by = auth.uid());
+167:CREATE POLICY "owner_access" ON public.gymapp_workout_sessions   FOR ALL TO authenticated USING (created_by = auth.uid()) WITH CHECK (created_by = auth.uid());
+168:
+169:-- Child rows inherit access from their parent record.
+170:CREATE POLICY "parent_owned" ON public.gymapp_exercise_secondary_muscle_groups FOR ALL TO authenticated USING (
+171:  EXISTS (SELECT 1 FROM public.gymapp_exercises e WHERE e.id = exercise_id AND e.created_by = auth.uid())
+172:) WITH CHECK (
+173:  EXISTS (SELECT 1 FROM public.gymapp_exercises e WHERE e.id = exercise_id AND e.created_by = auth.uid())
+174:);
+175:CREATE POLICY "parent_owned" ON public.gymapp_exercise_equipment FOR ALL TO authenticated USING (
+176:  EXISTS (SELECT 1 FROM public.gymapp_exercises e WHERE e.id = exercise_id AND e.created_by = auth.uid())
+177:) WITH CHECK (
+178:  EXISTS (SELECT 1 FROM public.gymapp_exercises e WHERE e.id = exercise_id AND e.created_by = auth.uid())
+179:);
+180:CREATE POLICY "parent_owned" ON public.gymapp_exercise_images FOR ALL TO authenticated USING (
+181:  EXISTS (SELECT 1 FROM public.gymapp_exercises e WHERE e.id = exercise_id AND e.created_by = auth.uid())
+182:) WITH CHECK (
+183:  EXISTS (SELECT 1 FROM public.gymapp_exercises e WHERE e.id = exercise_id AND e.created_by = auth.uid())
+184:);
+185:CREATE POLICY "parent_owned" ON public.gymapp_exercise_image_tags FOR ALL TO authenticated USING (
+186:  EXISTS (SELECT 1 FROM public.gymapp_exercises e JOIN public.gymapp_exercise_images i ON i.id = image_id
+187:          WHERE i.exercise_id = e.id AND e.created_by = auth.uid())
+188:) WITH CHECK (
+189:  EXISTS (SELECT 1 FROM public.gymapp_exercises e JOIN public.gymapp_exercise_images i ON i.id = image_id
+190:          WHERE i.exercise_id = e.id AND e.created_by = auth.uid())
+191:);
+192:CREATE POLICY "parent_owned" ON public.gymapp_workout_exercises FOR ALL TO authenticated USING (
+193:  EXISTS (SELECT 1 FROM public.gymapp_workout_sessions s WHERE s.id = workout_session_id AND s.created_by = auth.uid())
+194:) WITH CHECK (
+195:  EXISTS (SELECT 1 FROM public.gymapp_workout_sessions s WHERE s.id = workout_session_id AND s.created_by = auth.uid())
+196:);
+197:CREATE POLICY "parent_owned" ON public.gymapp_workout_sets FOR ALL TO authenticated USING (
+198:  EXISTS (SELECT 1 FROM public.gymapp_workout_exercises we JOIN public.gymapp_workout_sessions s ON s.id = we.workout_session_id
+199:          WHERE we.id = workout_exercise_id AND s.created_by = auth.uid())
+200:) WITH CHECK (
+201:  EXISTS (SELECT 1 FROM public.gymapp_workout_exercises we JOIN public.gymapp_workout_sessions s ON s.id = we.workout_session_id
+202:          WHERE we.id = workout_exercise_id AND s.created_by = auth.uid())
+203:);
+204:
+205:-- ---------- Storage bucket for exercise images (private) ----------
+206:INSERT INTO storage.buckets (id, name, public)
+207:VALUES ('gymapp-exercise-images', 'gymapp-exercise-images', false)
+208:ON CONFLICT (id) DO NOTHING;
+209:
+210:-- Storage: each user only reads and writes inside their own folder,
+211:-- and the upload path is verified to match the signed-in account.
+212:CREATE POLICY "own_folder_read" ON storage.objects FOR SELECT TO authenticated USING (
+213:  bucket_id = 'gymapp-exercise-images' AND (storage.foldername(name))[1] = auth.uid()::text
+214:);
+215:CREATE POLICY "own_folder_insert" ON storage.objects FOR INSERT TO authenticated WITH CHECK (
+216:  bucket_id = 'gymapp-exercise-images'
+217:  AND (storage.foldername(name))[1] = auth.uid()::text
+218:);
+219:
+220:-- ---------- Demo seed data (optional) ----------
+221:-- Seed data belongs to a specific account because rows are owned via `created_by`.
+222:-- Run this section AFTER signing into the app once, and replace the UUID
+223:-- with your account's id (visible under Authentication > Users in the dashboard).
+224:-- Everything is guarded by `WHERE NOT EXISTS`, so rerunning it is safe. --
+225:
+226:DO $$
+227:DECLARE seed_user uuid := 'REPLACE-WITH-YOUR-ACCOUNT-UUID';
+228:BEGIN
+229:  IF auth.uid() IS NULL AND (SELECT count(*) FROM public.gymapp_muscle_groups) = 0 THEN
+230:    RAISE NOTICE 'Seed section skipped: run it after your first sign-in.';
+231:    RETURN;
+232:  END IF;
+233:
+234:  INSERT INTO public.gymapp_muscle_groups (name, created_by)
+235:  SELECT v.name, seed_user FROM (VALUES ('Chest'), ('Back'), ('Legs'), ('Shoulders'),
+236:                                        ('Biceps'), ('Triceps'), ('Core'), ('Glutes')) AS v(name)
+237:  WHERE NOT EXISTS (SELECT 1 FROM public.gymapp_muscle_groups);
+238:
+239:  INSERT INTO public.gymapp_equipment (name, created_by)
+240:  SELECT v.name, seed_user FROM (VALUES ('Barbell'), ('Dumbbells'), ('Cable machine'),
+241:                                        ('Weight bench'), ('Resistance band')) AS v(name)
+242:  WHERE NOT EXISTS (SELECT 1 FROM public.gymapp_equipment);
+243:
+244:  INSERT INTO public.gymapp_exercises
+245:    (name, description, primary_muscle_group_id, tracking_type, instructions, key_points, avoid, created_by)
+246:  SELECT 'Barbell Bench Press', 'Classic chest exercise driven from a flat bench.',
+247:    (SELECT id FROM public.gymapp_muscle_groups WHERE name = 'Chest'),
+248:    'reps_and_weight',
+249:    ARRAY['Lay on the bench, bars over the chest.', 'Breathe out while pressing up.', 'Lower slowly to the chest.'],
+250:    ARRAY['Keep wrists straight.', 'Elbows at roughly 45 degrees from the torso.'],
+251:    ARRAY['Arching the lower back excessively.', 'Bumping the bar off the rack.'], seed_user
+252:  WHERE NOT EXISTS (SELECT 1 FROM public.gymapp_exercises WHERE name = 'Barbell Bench Press');
+253:
+254:  INSERT INTO public.gymapp_exercises
+255:    (name, description, primary_muscle_group_id, tracking_type, instructions, key_points, avoid, created_by)
+256:  SELECT 'Plank', 'Static core exercise holding a straight body line.',
+257:    (SELECT id FROM public.gymapp_muscle_groups WHERE name = 'Core'),
+258:    'time',
+259:    ARRAY['Support on forearms and toes.', 'Hold the body rigid.'],
+260:    ARRAY['Keep hips level, ribs closed in.'], NULL, seed_user
+261:  WHERE NOT EXISTS (SELECT 1 FROM public.gymapp_exercises WHERE name = 'Plank');
+262:
+263:  INSERT INTO public.gymapp_exercise_equipment (exercise_id, equipment_id)
+264:  SELECT e.id, eq.id
+265:  FROM public.gymapp_exercises e
+266:  JOIN public.gymapp_equipment eq ON eq.name IN ('Barbell', 'Weight bench')
+267:  WHERE e.name = 'Barbell Bench Press'
+268:    AND NOT EXISTS (SELECT 1 FROM public.gymapp_exercise_equipment x WHERE x.exercise_id = e.id AND x.equipment_id = eq.id);
+269:END $$;
