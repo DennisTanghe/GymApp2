@@ -216,6 +216,11 @@ CREATE POLICY "own_folder_insert" ON storage.objects FOR INSERT TO authenticated
   bucket_id = 'gymapp-exercise-images'
   AND (storage.foldername(name))[1] = auth.uid()::text
 );
+-- Delete is needed when an image row (and its file) is removed in the app.
+CREATE POLICY "own_folder_delete" ON storage.objects FOR DELETE TO authenticated USING (
+  bucket_id = 'gymapp-exercise-images'
+  AND (storage.foldername(name))[1] = auth.uid()::text
+);
 
 -- ---------- Demo seed data (optional) ----------
 -- Seed data belongs to a specific account because rows are owned via `created_by`.

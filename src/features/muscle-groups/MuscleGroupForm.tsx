@@ -8,11 +8,12 @@ export interface MuscleGroupFormProps {
   /** When set, the form edits this muscle group instead of creating a new one. */
   editing: MuscleGroup | null
   onSubmit: (name: string) => Promise<{ error: string | null }>
-  onCancelEdit?: () => void
+  /** Called after a successful submit; closes the surrounding side panel. */
+  onClose?: () => void
 }
 
 /** Create/edit form for a single muscle group name. */
-export default function MuscleGroupForm({ editing, onSubmit, onCancelEdit }: MuscleGroupFormProps) {
+export default function MuscleGroupForm({ editing, onSubmit, onClose }: MuscleGroupFormProps) {
   const [name, setName] = useState(editing?.name ?? '')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -23,7 +24,7 @@ export default function MuscleGroupForm({ editing, onSubmit, onCancelEdit }: Mus
     const result = await onSubmit(name)
     setSubmitting(false)
     setError(result.error)
-    if (!result.error && !editing) setName('')
+    if (!result.error && onClose) onClose()
   }
 
   return (
@@ -35,20 +36,15 @@ export default function MuscleGroupForm({ editing, onSubmit, onCancelEdit }: Mus
         placeholder="e.g. Chest"
         disabled={submitting}
         onChange={(event) => setName(event.target.value)}
-        autoFocus={Boolean(editing)}
+        autoFocus
       />
 
       {error ? <p className="rounded-2xl bg-red-100 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300" role="alert">{error}</p> : null}
 
-      <div className="flex gap-2">
-        <Button type="submit" variant="primary" size="lg" disabled={submitting}>
-          {editing ? 'Save' : 'Add'}
+      <div>
+        <Button type="submit" variant="primary" size="lg" className="w-full" disabled={submitting}>
+          {editing ? 'Save changes' : 'Add muscle group'}
         </Button>
-        {editing && onCancelEdit ? (
-          <Button type="button" variant="outline" size="lg" disabled={submitting} onClick={onCancelEdit}>
-            Cancel
-          </Button>
-        ) : null}
       </div>
     </form>
   )

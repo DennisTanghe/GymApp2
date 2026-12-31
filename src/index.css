@@ -3,6 +3,9 @@
 /* Enables `dark:` utilities driven by the [data-theme="dark"] attribute set by src/lib/theme.ts. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* Lets screens switch from the narrow vertical column to full width once the device is held sideways. */
+@custom-variant landscape (@media (orientation: landscape));
+
 /* ---------------------------------------------------------------------------
    Theming (Tailwind CSS v4)
 

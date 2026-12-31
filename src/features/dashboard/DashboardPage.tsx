@@ -4,16 +4,17 @@ import AppShell from '../../ui/layout/AppShell'
 import Card from '../../ui/atoms/Card'
 
 interface QuickAction {
+  id: string
   label: string
   status: string
   to?: string
 }
 
 const QUICK_ACTIONS: QuickAction[] = [
-  { label: 'Muscle groups', status: 'Ready', to: '/muscle-groups' },
-  { label: 'Equipment', status: 'Phase 7' },
-  { label: 'Exercises', status: 'Phase 8' },
-  { label: 'Workouts', status: 'Phase 9' },
+  { id: 'MG', label: 'Muscle groups', status: 'Ready', to: '/muscle-groups' },
+  { id: 'EQ', label: 'Equipment', status: 'Ready', to: '/equipment' },
+  { id: 'EX', label: 'Exercises', status: 'Ready', to: '/exercises' },
+  { id: 'WK', label: 'Workouts', status: 'Phase 9' },
 ]
 
 export default function DashboardPage() {
@@ -34,10 +35,10 @@ export default function DashboardPage() {
 
       <Card className="mt-4 p-5">
         <h2 className="text-lg font-semibold text-strong">Quick actions</h2>
-        <div className="mt-3 grid grid-cols-2 gap-3">
+        <div className="mt-3 grid grid-cols-2 gap-3 landscape:grid-cols-4">
           {QUICK_ACTIONS.map((action) => {
             const tile = (
-              <div className="rounded-2xl bg-tile p-4 transition-colors hover:border-line">
+              <div key={action.id} className="rounded-2xl bg-tile p-4 transition-colors hover:border-line">
                 <p className="text-sm font-semibold text-strong">{action.label}</p>
                 <p className={`mt-1 text-xs ${action.to ? 'text-accent' : 'text-muted'}`}>{action.status}</p>
               </div>

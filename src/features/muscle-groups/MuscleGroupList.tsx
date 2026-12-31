@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import Button from '../../ui/atoms/Button'
+import IconButton, { dangerIconClasses } from '../../ui/atoms/IconButton'
+import { PencilIcon, TrashIcon, XIcon } from '../../ui/atoms/icons'
 import type { MuscleGroup } from './MuscleGroup'
 
 export interface MuscleGroupListProps {
@@ -14,7 +15,7 @@ export default function MuscleGroupList({ muscleGroups, onEdit, onDelete }: Musc
   const [actionError, setActionError] = useState<string | null>(null)
 
   if (muscleGroups.length === 0) {
-    return <p className="mt-3 rounded-2xl bg-tile px-4 py-6 text-center text-sm text-muted">No muscle groups yet — add one with the button below.</p>
+    return <p className="mt-3 rounded-2xl bg-tile px-4 py-6 text-center text-sm text-muted">No muscle groups yet — add one with the + button above.</p>
   }
 
   const handleDelete = async (muscleGroup: MuscleGroup) => {
@@ -36,18 +37,26 @@ export default function MuscleGroupList({ muscleGroups, onEdit, onDelete }: Musc
                 <p className="truncate text-sm font-semibold text-strong">{muscleGroup.name}</p>
                 <p className="mt-0.5 text-xs text-muted">Muscle group</p>
               </div>
-              <div className="flex shrink-0 gap-2">
-                <Button variant="outline" size="sm" onClick={() => onEdit(muscleGroup)}>
-                  Edit
-                </Button>
+              <div className="flex shrink-0 items-center gap-1">
                 {pendingDelete ? (
-                  <Button variant="danger" size="sm" onClick={() => handleDelete(muscleGroup)}>
-                    Confirm delete?
-                  </Button>
+                  <>
+                    <span className="text-xs font-medium text-muted">Delete?</span>
+                    <IconButton label={`Confirm delete of ${muscleGroup.name}`} className={dangerIconClasses} onClick={() => handleDelete(muscleGroup)}>
+                      <TrashIcon className="h-4 w-4" />
+                    </IconButton>
+                    <IconButton label="Cancel delete" onClick={() => setPendingDeleteId(null)}>
+                      <XIcon className="h-4 w-4" />
+                    </IconButton>
+                  </>
                 ) : (
-                  <Button variant="danger" size="sm" onClick={() => setPendingDeleteId(muscleGroup.id)}>
-                    Delete
-                  </Button>
+                  <>
+                    <IconButton label={`Edit ${muscleGroup.name}`} onClick={() => onEdit(muscleGroup)}>
+                      <PencilIcon className="h-4 w-4" />
+                    </IconButton>
+                    <IconButton label={`Delete ${muscleGroup.name}`} className={dangerIconClasses} onClick={() => setPendingDeleteId(muscleGroup.id)}>
+                      <TrashIcon className="h-4 w-4" />
+                    </IconButton>
+                  </>
                 )}
               </div>
             </li>
