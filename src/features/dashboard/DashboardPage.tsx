@@ -14,7 +14,7 @@ const QUICK_ACTIONS: QuickAction[] = [
   { id: 'MG', label: 'Muscle groups', status: 'Ready', to: '/muscle-groups' },
   { id: 'EQ', label: 'Equipment', status: 'Ready', to: '/equipment' },
   { id: 'EX', label: 'Exercises', status: 'Ready', to: '/exercises' },
-  { id: 'WK', label: 'Workouts', status: 'Phase 9' },
+  { id: 'WK', label: 'Workouts', status: 'Ready', to: '/workouts' },
 ]
 
 export default function DashboardPage() {
@@ -30,7 +30,7 @@ export default function DashboardPage() {
 
       <section className="mt-4 rounded-3xl bg-primary-600 p-5 text-white shadow-md">
         <h2 className="text-lg font-semibold">Let's get moving 💪</h2>
-        <p className="mt-1 text-sm opacity-80">Workout logging, progress rings and stats land here in the upcoming phases.</p>
+        <p className="mt-1 text-sm opacity-80">Log your workouts as you go — sets are saved instantly. Progress rings and stats come with reporting.</p>
       </section>
 
       <Card className="mt-4 p-5">

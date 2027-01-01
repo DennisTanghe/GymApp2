@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import ThemeToggle from '../atoms/ThemeToggle'
-import { DumbbellIcon, HomeIcon, UserIcon } from '../atoms/icons'
+import { DumbbellIcon, HomeIcon, ListIcon, UserIcon } from '../atoms/icons'
 
 export interface AppShellProps {
   children: ReactNode
@@ -9,6 +9,7 @@ export interface AppShellProps {
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Home', Icon: HomeIcon },
+  { to: '/workouts', label: 'Workouts', Icon: ListIcon },
   { to: '/muscle-groups', label: 'Muscles', Icon: DumbbellIcon },
   { to: '/profile', label: 'Profile', Icon: UserIcon },
 ] as const

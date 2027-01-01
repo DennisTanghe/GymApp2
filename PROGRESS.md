@@ -1,6 +1,13 @@
 # Progress notes
 
-
+## Phase 9 (workout logging) — DONE, awaiting your build check
+- SQL: `gymapp_workout_sessions.end_time` is now nullable so a session can stay "in progress" until you press End workout; the trigger that enforces set values against the exercise tracking type is unchanged and still guards every insert/update.
+- New feature folder `src/features/workouts/`: `Workout.ts` (types, table names, limits, formatting helpers), `useWorkouts.ts` (hook for start/end/edit/delete sessions, add/remove/reorder logged exercises, add/edit/delete sets, remarks editing).
+- Exercise reorder uses a three-step move (park on a free temp position → hand over slot → step into the vacated slot) because UNIQUE(workout_session_id, position) would otherwise collide mid-swap.
+- Side panels (same pattern as exercises/equipment): SessionFormPanel (start/edit; empty end time keeps session open), SetFormPanel (fields driven by tracking type: reps / seconds + optional weight), ExercisePickerPanel (search the catalog to log an exercise), plus a remarks form for sessions and logged exercises.
+- `useExercises` gained `{ withImages: false }` — the picker skips image/tag queries and signed-URL calls since it only needs names.
+- New pages: `/workouts` (history list, newest first; start via icon button top-right of card; End workout + delete actions inline) and `/workouts/session/:id` (session log: ordered exercise blocks with chevron reorder buttons, set rows, edit/delete remarks, add sets — all editing through side panels).
+- Nav tab and dashboard quick-action now link to /workouts; placeholder "Coming soon" page removed.
 
 ## Phase 8 (exercise management) — DONE, awaiting your build check
 
@@ -90,5 +97,10 @@
 
 
 
-**Remaining roadmap** (unchanged): ~~Phase 7~~ ~~Phase 8~~ done — next: Phase 9 workout logging (`gymapp_workouts` + `gymapp_workout_sets`, tracking types already modeled), Phase 10 history/reporting.
+**Remaining roadmap** (unchanged): ~~Phase 7~~ ~~Phase 8~~ ~~Phase 9~~ done — next: Phase 10 history & reporting (progress charts, PR-style summaries, streaks).
+
+## Phase 9 UX revamp — DONE (total weight + dedicated exercise page)
+- **Total weight**: every session in the Workouts list shows `Σ x kg` alongside its date/duration chips; SessionLogPage also shows a per-exercise `Σ` under each logged exercise.
+- **Session screen slimmed down**: no more side panels for sets or remarks — each exercise row is clickable and opens the new full-page exercise view (row still shows name, remarks, set labels, delete + reorder buttons). "Add exercise" picker now navigates straight to the new page once a catalog exercise is picked.
+- **New `SessionExercisePage`** at `/workouts/session/:sessionId/exercise/:loggedExerciseId`: single image carousel + tabbed Instructions/Key points/Avoid in portrait; images side by side in landscape (3 columns) with the info in 3 columns. Remarks and each fully filled set row save on focus loss — no submit buttons. New rows are created inline: fill every field, leave the row, the set is added.
 

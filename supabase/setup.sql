@@ -96,6 +96,9 @@ CREATE TABLE IF NOT EXISTS public.gymapp_workout_sessions (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 
+-- Phase 9: end time becomes nullable so a session can stay "in progress" until the workout ends.
+ALTER TABLE public.gymapp_workout_sessions ALTER COLUMN end_time DROP NOT NULL;
+
 -- Exercises inside a session (links to the catalog, order is unique per session)
 CREATE TABLE IF NOT EXISTS public.gymapp_workout_exercises (
   id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),

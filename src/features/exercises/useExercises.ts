@@ -40,10 +40,15 @@ function validateData(data: ExerciseFormData): string | null {
   return null
 }
 
+/** Options for the hook; `{ withImages: false }` skips the image, tag and signed-URL queries — handy for list pickers. */
+export interface UseExercisesOptions {
+  withImages?: boolean
+}
+
 /**
  * CRUD operations for exercises. All operations are scoped to the signed-in user by Supabase RLS.
  */
-export default function useExercises() {
+export default function useExercises({ withImages = true }: UseExercisesOptions = {}) {
   const [exercises, setExercises] = useState<ExerciseWithLinks[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -56,13 +61,17 @@ export default function useExercises() {
         .order('name', { ascending: true })
       if (exError) throw exError
 
-      const [secRows, eqRows, mgRows, eqAll, imgRows] = await Promise.all([
+      const [secRows, eqRows, mgRows, eqAll] = await Promise.all([
         supabase.from(SECONDARY_MUSCLE_TABLE).select('exercise_id, muscle_group_id'),
         supabase.from(EXERCISE_EQUIPMENT_TABLE).select('exercise_id, equipment_id'),
         supabase.from(MUSCLE_GROUP_TABLE).select('id, name'),
         supabase.from(EQUIPMENT_TABLE).select('id, name'),
-        supabase.from(IMAGE_TABLE).select('id, exercise_id, file_path').order('created_at', { ascending: true }),
       ])
+
+      // Pages that only need names (e.g. the workout exercise picker) opt out of image work entirely.
+      const imgRows = withImages
+        ? await supabase.from(IMAGE_TABLE).select('id, exercise_id, file_path').order('created_at', { ascending: true })
+        : { data: [] as { id: string; exercise_id: string; file_path: string }[], error: null }
 
       const mgMap = new Map((mgRows.data || []).map(r => [r.id, r.name]))
       const eqMap = new Map((eqAll.data || []).map(r => [r.id, r.name]))

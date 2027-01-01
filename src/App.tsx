@@ -6,6 +6,9 @@ import MuscleGroupsPage from './features/muscle-groups/MuscleGroupsPage'
 import EquipmentPage from './features/equipment/EquipmentPage'
 import ExercisesPage from './features/exercises/ExercisePage'
 import ProfilePage from './features/profile/ProfilePage'
+import WorkoutsPage from './features/workouts/WorkoutsPage'
+import SessionLogPage from './features/workouts/SessionLogPage'
+import SessionExercisePage from './features/workouts/SessionExercisePage'
 
 export default function App() {
   return (
@@ -17,6 +20,9 @@ export default function App() {
         <Route path="/muscle-groups" element={<ProtectedRoute><MuscleGroupsPage /></ProtectedRoute>} />
         <Route path="/equipment" element={<ProtectedRoute><EquipmentPage /></ProtectedRoute>} />
         <Route path="/exercises" element={<ProtectedRoute><ExercisesPage /></ProtectedRoute>} />
+        <Route path="/workouts" element={<ProtectedRoute><WorkoutsPage /></ProtectedRoute>} />
+        <Route path="/workouts/session/:id" element={<ProtectedRoute><SessionLogPage /></ProtectedRoute>} />
+        <Route path="/workouts/session/:sessionId/exercise/:loggedExerciseId" element={<ProtectedRoute><SessionExercisePage /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>

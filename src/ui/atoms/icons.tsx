@@ -105,6 +105,43 @@ export function MoonIcon({ className }: IconProps) {
   )
 }
 
+/** Three stacked lines; used as the Workouts tab icon. */
+export function ListIcon({ className }: IconProps) {
+  return (
+    <svg {...svgProps} className={className}>
+      <path d="M4 6h16" />
+      <path d="M4 12h16" />
+      <path d="M4 18h16" />
+    </svg>
+  )
+}
+
+export function ChevronUpIcon({ className }: IconProps) {
+  return (
+    <svg {...svgProps} className={className}>
+      <path d="m6 15 6-6 6 6" />
+    </svg>
+  )
+}
+
+export function ChevronDownIcon({ className }: IconProps) {
+  return (
+    <svg {...svgProps} className={className}>
+      <path d="m6 9l6 6 6-6" />
+    </svg>
+  )
+}
+
+/** Left arrow used for back navigation. */
+export function ArrowLeftIcon({ className }: IconProps) {
+  return (
+    <svg {...svgProps} className={className}>
+      <path d="M19 12H5" />
+      <path d="m12 19-7-7 7-7" />
+    </svg>
+  )
+}
+
 export function ImageIcon({ className }: IconProps) {
   return (
     <svg {...svgProps} className={className}>

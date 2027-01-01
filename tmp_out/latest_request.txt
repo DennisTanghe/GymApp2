@@ -1,0 +1,7 @@
+Ok as this feature will be used the most, I will need it have more user friendly. So we will go for a different approach here.
+The Workouts screen is fine, but it would be nice to see the total weight. A summation of all the weights from each set and every exercise.
+The Session screen has to many buttons on it. So instead of using the side panel here for every form, provide an Exercise page which will display the details of the exercise. 
+In landscape 1 picture displayed and provide a carousel to switch to the other pictures. Below that the Instructions, key points and the avoid in a tab. Below that the remarks and may be saved on focus lost. Below that a form to add all the sets and possible to enter the number directly in this screen. Save this also on focus lost when all fields are filled in.
+For portrait the same but then 3 picture next to each other and the Instructions, key points and the avoid also next to each other in 3 columns.
+In the session screen there will be only an add button that goes to that page for a new exercise. Clicking on an exercise goes to that page to edit it. And also keep the delete button and the reorder buttons. The name, remarks and the sets only need to be displayed here.
+
